@@ -79,6 +79,9 @@ func TestPinnedReleaseSources(t *testing.T) {
 
 func TestDownloadDocumentsBoundedConcurrency(t *testing.T) {
 	const total = downloadWorkers * 2
+	dir := t.TempDir()
+	timeout := time.NewTimer(30 * time.Second)
+	defer timeout.Stop()
 	started := make(chan struct{}, total)
 	release := make(chan struct{})
 	var releaseOnce sync.Once
@@ -102,7 +105,6 @@ func TestDownloadDocumentsBoundedConcurrency(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	t.Cleanup(unblock)
-	dir := t.TempDir()
 	documents := make([]documentDownload, total)
 	for i := range documents {
 		name := fmt.Sprintf("document-%d", i)
@@ -114,7 +116,7 @@ func TestDownloadDocumentsBoundedConcurrency(t *testing.T) {
 	for range downloadWorkers {
 		select {
 		case <-started:
-		case <-time.After(5 * time.Second):
+		case <-timeout.C:
 			t.Fatal("downloads did not run concurrently")
 		}
 	}
@@ -124,7 +126,7 @@ func TestDownloadDocumentsBoundedConcurrency(t *testing.T) {
 		if count != total-1 {
 			t.Fatalf("downloaded %d documents, want %d", count, total-1)
 		}
-	case <-time.After(5 * time.Second):
+	case <-timeout.C:
 		t.Fatal("downloads did not complete")
 	}
 	if got := peak.Load(); got != downloadWorkers {

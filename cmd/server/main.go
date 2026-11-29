@@ -36,7 +36,9 @@ func docsSource() (fs.FS, string) {
 }
 
 // Input types
-type ListComponentsInput struct{}
+type ListComponentsInput struct {
+	Prefix string `json:"prefix,omitempty" jsonschema:"Only include component names beginning with this prefix."`
+}
 type SearchComponentsInput struct {
 	Query string `json:"query" jsonschema:"Words to match against names and descriptions. Required."`
 	Limit int    `json:"limit,omitempty" jsonschema:"Maximum number of results. Defaults to 10 and cannot exceed 50."`
@@ -50,7 +52,9 @@ type GetDetailedDocInput struct {
 	Page     int    `json:"page,omitempty" jsonschema:"1-based page number. Defaults to 1."`
 	PageSize int    `json:"page_size,omitempty" jsonschema:"Maximum characters per page. Defaults to 12000 and cannot exceed 24000."`
 }
-type GetColorPaletteInput struct{}
+type GetColorPaletteInput struct {
+	Checklist bool `json:"checklist,omitempty" jsonschema:"Return theme color names as a plain-text checklist."`
+}
 type GetGuideInput struct{}
 type GenerateThemeInput struct {
 	Name        string `json:"name,omitempty" jsonschema:"Theme name. Defaults to 'mytheme'."`
@@ -111,10 +115,19 @@ func newServer(fsys fs.FS, fsDir string, docsFS fs.FS, docsDir string) *mcp.Serv
 		func(
 			_ context.Context,
 			_ *mcp.CallToolRequest,
-			_ ListComponentsInput,
+			input ListComponentsInput,
 		) (*mcp.CallToolResult, ComponentListOutput, error) {
-			text := components.FormatList(index)
-			summaries := componentSummaries(index, "components")
+			filtered := index
+			if prefix := strings.ToLower(strings.TrimSpace(input.Prefix)); prefix != "" {
+				filtered = make(map[string]string)
+				for name, description := range index {
+					if strings.HasPrefix(name, prefix) {
+						filtered[name] = description
+					}
+				}
+			}
+			text := components.FormatList(filtered)
+			summaries := componentSummaries(filtered, "components")
 			return &mcp.CallToolResult{
 				Content: []mcp.Content{
 					&mcp.TextContent{Text: text},
@@ -279,7 +292,7 @@ func newServer(fsys fs.FS, fsDir string, docsFS fs.FS, docsDir string) *mcp.Serv
 		func(
 			_ context.Context,
 			_ *mcp.CallToolRequest,
-			_ GetColorPaletteInput,
+			input GetColorPaletteInput,
 		) (*mcp.CallToolResult, ColorPaletteOutput, error) {
 			output := ColorPaletteOutput{
 				Documentation:  string(daisyuimcp.ColorsData),
@@ -287,9 +300,12 @@ func newServer(fsys fs.FS, fsDir string, docsFS fs.FS, docsDir string) *mcp.Serv
 				Modifiers:      []string{"bg-{color}", "text-{color}", "border-{color}", "from-{color}", "via-{color}", "to-{color}"},
 				Warnings:       []string{},
 			}
+			if input.Checklist {
+				output.Documentation = "[ ] " + strings.Join(output.SemanticColors, "\n[ ] ")
+			}
 			return &mcp.CallToolResult{
 				Content: []mcp.Content{
-					&mcp.TextContent{Text: string(daisyuimcp.ColorsData)},
+					&mcp.TextContent{Text: output.Documentation},
 				},
 			}, output, nil
 		},
