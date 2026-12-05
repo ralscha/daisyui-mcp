@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"regexp"
 	"strings"
@@ -211,7 +212,7 @@ func TestSearchComponentsReturnsRankedStructuredResults(t *testing.T) {
 		t.Fatalf("search_components returned a tool error: %#v", result.Content)
 	}
 	structured, ok := result.StructuredContent.(map[string]any)
-	if !ok || structured["count"] != float64(1) {
+	if !ok || structured["count"] != json.Number("1") {
 		t.Fatalf("unexpected search structured content: %#v", result.StructuredContent)
 	}
 	components, ok := structured["components"].([]any)
@@ -242,7 +243,7 @@ func TestSearchRecipesReturnsRankedResultsAndValidatesInput(t *testing.T) {
 		t.Fatalf("search_recipes = %#v, %v", result, err)
 	}
 	structured, ok := result.StructuredContent.(map[string]any)
-	if !ok || structured["count"] != float64(1) {
+	if !ok || structured["count"] != json.Number("1") {
 		t.Fatalf("unexpected recipe search result: %#v", result.StructuredContent)
 	}
 	recipes, ok := structured["recipes"].([]any)
@@ -295,7 +296,7 @@ func TestThemeAndRecipeToolsReturnStructuredContent(t *testing.T) {
 		t.Fatalf("CallTool(list_recipes) error = %v", err)
 	}
 	recipeOutput, ok := recipeResult.StructuredContent.(map[string]any)
-	if !ok || recipeOutput["count"] != float64(20) {
+	if !ok || recipeOutput["count"] != json.Number("20") {
 		t.Fatalf("unexpected recipe structured content: %#v", recipeResult.StructuredContent)
 	}
 }
